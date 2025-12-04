@@ -1,0 +1,26 @@
+{
+  "name": "blender-geometry-nodes-viewer",
+  "version": "1.0.0",
+  "description": "Three.js viewer for GLB files with Blender geometry nodes exposed variables",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "threejs",
+    "blender",
+    "geometry-nodes",
+    "glb"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.6"
+  }
+}
+

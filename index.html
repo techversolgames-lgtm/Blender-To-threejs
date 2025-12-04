@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blender Geometry Nodes Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #1a1a1a;
+            color: #ffffff;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #controls-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            min-width: 300px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        #controls-panel h2 {
+            margin-bottom: 15px;
+            color: #4CAF50;
+            font-size: 18px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .control-group:last-child {
+            border-bottom: none;
+        }
+
+        .control-item {
+            margin-bottom: 15px;
+        }
+
+        .control-item label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .control-item input[type="range"] {
+            width: 100%;
+            margin-bottom: 5px;
+        }
+
+        .control-item input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .control-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: #4CAF50;
+        }
+
+        .control-item select {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .control-item select option {
+            background: #2a2a2a;
+            color: #fff;
+        }
+
+        .control-item input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid #4CAF50;
+            border-radius: 4px;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .value-display {
+            font-size: 11px;
+            color: #4CAF50;
+            margin-top: 3px;
+        }
+
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 12px;
+            max-width: 300px;
+        }
+
+        #info h3 {
+            margin-bottom: 10px;
+            color: #4CAF50;
+        }
+
+        #info p {
+            margin-bottom: 5px;
+            color: #aaa;
+        }
+
+        .button {
+            padding: 10px 20px;
+            background: #4CAF50;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+            width: 100%;
+            transition: background 0.3s;
+        }
+
+        .button:hover {
+            background: #45a049;
+        }
+
+        .button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <div id="controls-panel">
+        <h2>Geometry Node Controls</h2>
+        
+        <div class="control-group">
+            <h3 style="font-size: 14px; margin-bottom: 10px; color: #fff;">Load Model</h3>
+            <div class="control-item">
+                <input type="file" id="file-input" accept=".glb,.gltf" />
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h3 style="font-size: 14px; margin-bottom: 10px; color: #fff;">Parameters</h3>
+            <div id="blender-status" style="margin-bottom: 10px; padding: 8px; border-radius: 4px; font-size: 11px;">
+                <span id="blender-status-text" style="color: #888;">Checking Blender server...</span>
+            </div>
+            <button id="show-blender-viewport" class="button" style="margin-bottom: 10px; background: #2196F3;">Show Blender Viewport</button>
+            <div id="regenerating-indicator" style="display: none; padding: 8px; background: rgba(76, 175, 80, 0.2); border-radius: 4px; font-size: 11px; color: #4CAF50; margin-bottom: 10px;">
+                🔄 Regenerating geometry with Blender...
+            </div>
+            <div id="parameter-controls">
+                <p style="color: #888; font-size: 12px; font-style: italic;">
+                    Load a GLB file to see geometry node parameters
+                </p>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h3 style="font-size: 14px; margin-bottom: 10px; color: #fff;">Scene Controls</h3>
+            <div class="control-item">
+                <label>Rotation Speed</label>
+                <input type="range" id="rotation-speed" min="0" max="2" step="0.1" value="0.5" />
+                <div class="value-display">Value: <span id="rotation-speed-value">0.5</span></div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h3 style="font-size: 14px; margin-bottom: 10px; color: #fff;">Lighting</h3>
+            
+            <div class="control-item">
+                <label>Ambient Light Intensity</label>
+                <input type="range" id="ambient-intensity" min="0" max="2" step="0.1" value="0.6" />
+                <div class="value-display">Value: <span id="ambient-intensity-value">0.6</span></div>
+            </div>
+
+            <div class="control-item">
+                <label>Directional Light Intensity</label>
+                <input type="range" id="directional-intensity" min="0" max="3" step="0.1" value="1.0" />
+                <div class="value-display">Value: <span id="directional-intensity-value">1.0</span></div>
+            </div>
+
+            <div class="control-item">
+                <label>Point Light Intensity</label>
+                <input type="range" id="point-intensity" min="0" max="3" step="0.1" value="1.0" />
+                <div class="value-display">Value: <span id="point-intensity-value">1.0</span></div>
+            </div>
+
+            <div class="control-item">
+                <label>Spot Light Intensity</label>
+                <input type="range" id="spot-intensity" min="0" max="3" step="0.1" value="1.0" />
+                <div class="value-display">Value: <span id="spot-intensity-value">1.0</span></div>
+            </div>
+
+            <div class="control-item">
+                <label>Hemisphere Light Intensity</label>
+                <input type="range" id="hemisphere-intensity" min="0" max="2" step="0.1" value="0.5" />
+                <div class="value-display">Value: <span id="hemisphere-intensity-value">0.5</span></div>
+            </div>
+
+            <div class="control-item">
+                <label style="display: flex; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="show-light-helpers" />
+                    <span>Show Light Helpers</span>
+                </label>
+            </div>
+
+            <div class="control-item">
+                <label style="display: flex; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="enable-shadows" checked />
+                    <span>Enable Shadows</span>
+                </label>
+            </div>
+
+            <div class="control-item">
+                <label>Exposure</label>
+                <input type="range" id="exposure" min="0" max="2" step="0.1" value="1.0" />
+                <div class="value-display">Value: <span id="exposure-value">1.0</span></div>
+            </div>
+
+            <div class="control-item">
+                <label>HDRI Environment</label>
+                <input type="file" id="hdri-input" accept=".hdr,.exr" />
+                <button class="button" id="load-default-hdri" style="margin-top: 5px;">Load Default HDRI</button>
+                <button class="button" id="disable-hdri" style="margin-top: 5px; background: #f44336;">Disable HDRI</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="info">
+        <h3>Instructions</h3>
+        <p>1. Load a GLB file with geometry nodes</p>
+        <p>2. Adjust parameters to modify the mesh</p>
+        <p>3. Use mouse to orbit around the model</p>
+    </div>
+
+    <!-- Blender Viewport Stream -->
+    <div id="blender-viewport-container" style="position: absolute; bottom: 20px; right: 20px; width: 400px; height: 300px; background: rgba(30, 30, 30, 0.95); border-radius: 10px; padding: 10px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5); display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h3 style="font-size: 14px; color: #4CAF50; margin: 0;">Blender Viewport</h3>
+            <button id="toggle-viewport" style="background: #4CAF50; border: none; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 11px;">Hide</button>
+        </div>
+        <div id="viewport-status" style="font-size: 11px; color: #888; margin-bottom: 5px;">Connecting...</div>
+        <img id="blender-viewport" style="width: 100%; height: calc(100% - 50px); object-fit: contain; border-radius: 5px; background: #1a1a1a;" alt="Blender Viewport Stream" />
+    </div>
+
+    <script type="module" src="/main.js"></script>
+</body>
+</html>
+
